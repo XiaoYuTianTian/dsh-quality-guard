@@ -1,30 +1,59 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/wordmark-light.svg">
-    <img alt="dsh-quality-guard" src="docs/assets/brand/wordmark-light.svg" width="464" height="64">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/hero-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/hero-light.svg">
+    <img alt="dsh-quality-guard" src="docs/assets/brand/hero-light.svg" width="100%">
   </picture>
 </p>
 
-<p align="center">A quality guard for DeepSeek Harness. It rechecks each edit and keeps the turn open until blocking issues are fixed.</p>
+<p align="center"><strong>A quality guard for DeepSeek Harness.</strong><br>It rechecks each edit and keeps the turn open until blocking issues are fixed.</p>
 
 <p align="center">
   <a href="https://github.com/XiaoYuTianTian/dsh-quality-guard/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/XiaoYuTianTian/dsh-quality-guard/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-087C75"></a>
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-0F766E"></a>
+  <img alt="7 languages" src="https://img.shields.io/badge/languages-7-0F766E">
   <a href="README.md">简体中文</a>
 </p>
 
-Supports Java, Go, Python, TypeScript/TSX, C, C++, and Rust. The plugin reports problems. It does not rewrite or roll back code.
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/assets/brand/icon-recheck.svg" width="48" height="48" alt=""><br>
+      <strong>Recheck on write</strong><br>
+      Every edit is checked immediately
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/brand/icon-scope.svg" width="48" height="48" alt=""><br>
+      <strong>This turn only</strong><br>
+      Older issues do not block the turn
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/brand/icon-lang.svg" width="48" height="48" alt=""><br>
+      <strong>Seven languages</strong><br>
+      Java, Go, Python<br>
+      TS, C, C++, Rust
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/brand/icon-tune.svg" width="48" height="48" alt=""><br>
+      <strong>Configurable</strong><br>
+      Block, warn, or turn a rule off
+    </td>
+  </tr>
+</table>
 
-## What an intercept looks like
+The plugin reports problems. It does not rewrite or roll back code.
 
-These frames are real `dsh` console captures from this machine. A local mock model drives the write and the repair so the run is repeatable. They are not evidence that a paid model repaired the code by itself.
+## Intercept in action
 
-![Six-parameter function intercepted](docs/assets/intercept.png)
+A six-parameter function is blocked. After it is reduced to five parameters and the recheck passes, the turn can finish.
 
-![Recheck passed after the function was reduced to five parameters](docs/assets/verified.png)
+<p align="center">
+  <img src="docs/assets/intercept.png" alt="Six-parameter function intercepted" width="920">
+</p>
 
-![Console sequence from intercept to recheck](docs/assets/terminal.gif)
+<p align="center">
+  <img src="docs/assets/verified.png" alt="Recheck passed after the function was reduced to five parameters" width="920">
+</p>
 
 ## Install
 
@@ -35,15 +64,19 @@ dsh plugin --profile web add github:XiaoYuTianTian/dsh-quality-guard
 dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
 ```
 
-Restart the profile after install. The plugin loads automatically. The repository ships built JavaScript.
+Restart the profile after install. The plugin loads automatically.
+
+## First run
+
+Ask `dsh` to write a function in an empty directory. If the current edit exceeds a limit, the terminal shows a `[quality-guard]` diagnostic, such as `QG103` and the actual parameter count. After the fix passes the recheck, the status becomes `passed`.
 
 ## Rule catalog
 
-The original four checks remain: cyclomatic complexity, function tokens, parameter count, and call depth. Nine dimensions were added for file and module size, nesting, assertions, and error handling. Nine rules block by default. Four rules warn by default.
+The original four checks remain: cyclomatic complexity, function tokens, parameter count, and call depth. Nine more dimensions cover file and module size, nesting, assertions, and error handling. Nine rules block by default. Four rules warn by default.
 
 <p>
   <img alt="Original dimensions 4" src="https://img.shields.io/badge/original-4-475467">
-  <img alt="Added dimensions 9" src="https://img.shields.io/badge/added-9-087C75">
+  <img alt="Added dimensions 9" src="https://img.shields.io/badge/added-9-0F766E">
   <img alt="Block by default 9" src="https://img.shields.io/badge/block-9-B42318">
   <img alt="Warn by default 4" src="https://img.shields.io/badge/warn-4-B54708">
 </p>
@@ -201,16 +234,35 @@ The original four checks remain: cyclomatic complexity, function tokens, paramet
   </table>
 </details>
 
-Only issues introduced or worsened in the current turn can block it. Thresholds use a strict greater-than comparison. Each rule can be set to <code>error</code>, <code>warn</code>, or <code>off</code>. See the <a href="docs/rules.md">rule handbook</a>, plus <a href="docs/size.md">size</a>, <a href="docs/assertions.md">assertions</a>, and <a href="docs/error-handling.md">error handling</a>.
+Only issues introduced or worsened in the current turn can block it. Thresholds use a strict greater-than comparison. See the <a href="docs/rules.md">rule handbook</a>, plus <a href="docs/size.md">size</a>, <a href="docs/assertions.md">assertions</a>, and <a href="docs/error-handling.md">error handling</a>.
 
-## Verify
+## Configure
 
-```sh
-npm ci
-npm run check
+Override the plugin in the profile `cordis.patch.yml`:
+
+```yaml
+- id: quality-guard
+  config:
+    maxComplexity: 8
+    maxTokens: 850
+    maxParams: 5
+    maxCallDepth: 5
+    maxFileTokens: 5000
+    maxModuleTokens: 30000
+    maxNesting: 4
+    maxRepairAttempts: 3
+    timeoutMs: 15000
+    rules:
+      QG302: warn
 ```
 
-Offline end-to-end checks, console capture, and the optional live-model comparison are described in [docs/verification.md](docs/verification.md). As of 2026-12-20, the live-model comparison has not completed.
+A later config replaces the whole `config` block. Each rule can be set to `error`, `warn`, or `off`.
+
+## Uninstall
+
+```sh
+dsh plugin --profile web remove dsh-quality-guard
+```
 
 ## License
 

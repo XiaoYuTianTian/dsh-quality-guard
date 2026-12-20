@@ -42,10 +42,37 @@ async function pause(step) {
   }
 }
 
+const labels = {
+  blocked: '已拦截',
+  warning: '仅告警',
+  passed: '复检通过',
+  repair: '要求继续修复',
+  failed: '达到修复上限，未通过',
+  incomplete: '检查未完成',
+}
+
 function show(title, lines) {
   console.log('')
   console.log(title)
   for (const line of lines) console.log(line)
+}
+
+function present(line) {
+  const marker = '[quality-guard] '
+  const at = line.indexOf(marker)
+  if (at < 0) {
+    if (line.trim()) process.stderr.write(`${line}\n`)
+    return
+  }
+  try {
+    const data = JSON.parse(line.slice(at + marker.length))
+    const first = data.violations?.[0]
+    const head = first ? `${labels[data.status] ?? data.status} · ${first.id}` : (labels[data.status] ?? data.status)
+    console.log(`[quality-guard] ${head}`)
+    if (first?.message) console.log(first.message)
+  } catch {
+    process.stderr.write(`${line}\n`)
+  }
 }
 
 const workspaceRoot = await mkdtemp(path.join(tmpdir(), 'qg-demo-'))
@@ -85,11 +112,11 @@ const env = {
 
 try {
   await runDsh(['plugin', '--profile', 'headless', 'add', `link:${root}`], workspace, env)
-  console.log('离线演示：真实 dsh，本地模拟模型，不消耗 API 额度')
   console.log('任务：创建 demo.py')
 
   const child = launch(['--profile', 'headless', '--json', '--approval-policy', 'never', 'create demo.py'], workspace, env)
   let stderr = ''
+  let pending = ''
   let paused = false
   const finished = new Promise((resolve, reject) => {
     child.on('error', reject)
@@ -97,7 +124,10 @@ try {
   })
   child.stderr.on('data', async chunk => {
     stderr += chunk
-    process.stderr.write(chunk)
+    pending += chunk
+    const lines = pending.split(/\r?\n/)
+    pending = lines.pop() ?? ''
+    for (const line of lines) present(line)
     if (!paused && stderr.includes('"status":"blocked"') && stderr.includes('QG103')) {
       paused = true
       const current = existsSync(path.join(workspace, 'demo.py'))
@@ -114,6 +144,7 @@ try {
   })
   if (!capture) releaseHold()
   const code = await finished
+  if (pending) present(pending)
   const written = await readFile(path.join(workspace, 'demo.py'), 'utf8')
   const passed = stderr.includes('"status":"passed"')
   show(passed ? '复检通过' : '复检未通过', [

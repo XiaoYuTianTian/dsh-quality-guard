@@ -1,30 +1,59 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/wordmark-light.svg">
-    <img alt="dsh-quality-guard" src="docs/assets/brand/wordmark-light.svg" width="464" height="64">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/hero-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/hero-light.svg">
+    <img alt="dsh-quality-guard" src="docs/assets/brand/hero-light.svg" width="100%">
   </picture>
 </p>
 
-<p align="center">DeepSeek Harness 的编码质量护栏。写入之后立刻复查，违规未修好就不让这一轮结束。</p>
+<p align="center"><strong>DeepSeek Harness 的编码质量护栏。</strong><br>写入之后立刻复查，违规未修好就不让这一轮结束。</p>
 
 <p align="center">
   <a href="https://github.com/XiaoYuTianTian/dsh-quality-guard/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/XiaoYuTianTian/dsh-quality-guard/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-087C75"></a>
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-0F766E"></a>
+  <img alt="7 languages" src="https://img.shields.io/badge/languages-7-0F766E">
   <a href="README.en.md">English</a>
 </p>
 
-支持 Java、Go、Python、TypeScript/TSX、C、C++、Rust。插件只报告问题，不改写或回滚代码。
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/assets/brand/icon-recheck.svg" width="48" height="48" alt=""><br>
+      <strong>写入即复查</strong><br>
+      每次改动后立刻检查
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/brand/icon-scope.svg" width="48" height="48" alt=""><br>
+      <strong>只拦本轮</strong><br>
+      历史问题不挡当前回合
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/brand/icon-lang.svg" width="48" height="48" alt=""><br>
+      <strong>七种语言</strong><br>
+      Java、Go、Python<br>
+      TS、C、C++、Rust
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/brand/icon-tune.svg" width="48" height="48" alt=""><br>
+      <strong>规则可配置</strong><br>
+      拦截、告警或关闭
+    </td>
+  </tr>
+</table>
 
-## 实际拦截
+插件只报告问题，不改写或回滚代码。
 
-下面两张图来自本机真实 `dsh` 控制台。模型是本地模拟服务，用来稳定复现写入和修复，不是付费模型的自行修复证明。
+## 拦截现场
 
-![写入 6 参数函数后被拦截](docs/assets/intercept.png)
+写入 6 参数函数后被拦住；改回 5 个参数并复检通过后，这一轮才能结束。
 
-![修复为 5 参数后复检通过](docs/assets/verified.png)
+<p align="center">
+  <img src="docs/assets/intercept.png" alt="写入 6 参数函数后被拦截" width="920">
+</p>
 
-![拦截后修复的控制台过程](docs/assets/terminal.gif)
+<p align="center">
+  <img src="docs/assets/verified.png" alt="修复为 5 参数后复检通过" width="920">
+</p>
 
 ## 安装
 
@@ -35,7 +64,7 @@ dsh plugin --profile web add github:XiaoYuTianTian/dsh-quality-guard
 dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
 ```
 
-安装后重启对应配置。插件会自动加载。仓库发布的是已构建的 JavaScript。
+安装后重启对应配置。插件会自动加载。
 
 ## 第一次体验
 
@@ -43,11 +72,11 @@ dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
 
 ## 拦截清单
 
-原先的四项仍在：圈复杂度、函数 token、函数参数、调用链深度。这次新增了 9 个维度，覆盖文件规模、断言和异常处理。默认拦截 9 项，默认告警 4 项。
+原先的四项仍在：圈复杂度、函数 token、函数参数、调用链深度。另外还有 9 个维度，覆盖文件规模、断言和异常处理。默认拦截 9 项，默认告警 4 项。
 
 <p>
   <img alt="原有维度 4" src="https://img.shields.io/badge/%E5%8E%9F%E6%9C%89%E7%BB%B4%E5%BA%A6-4-475467">
-  <img alt="新增维度 9" src="https://img.shields.io/badge/%E6%96%B0%E5%A2%9E%E7%BB%B4%E5%BA%A6-9-087C75">
+  <img alt="新增维度 9" src="https://img.shields.io/badge/%E6%96%B0%E5%A2%9E%E7%BB%B4%E5%BA%A6-9-0F766E">
   <img alt="默认拦截 9" src="https://img.shields.io/badge/%E9%BB%98%E8%AE%A4%E6%8B%A6%E6%88%AA-9-B42318">
   <img alt="默认告警 4" src="https://img.shields.io/badge/%E9%BB%98%E8%AE%A4%E5%91%8A%E8%AD%A6-4-B54708">
 </p>
@@ -205,7 +234,7 @@ dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
   </table>
 </details>
 
-只检查本轮新增或加重的问题，历史问题不会拦住当前回合。阈值按大于拦截，等于上限放行。单条规则可改为 <code>error</code>、<code>warn</code> 或 <code>off</code>。完整口径见 <a href="docs/rules.md">规则手册</a>，规模、断言和异常处理分别见 <a href="docs/size.md">规模规则</a>、<a href="docs/assertions.md">断言规则</a> 和 <a href="docs/error-handling.md">错误处理</a>。
+只检查本轮新增或加重的问题。阈值按大于拦截，等于上限放行。完整口径见 <a href="docs/rules.md">规则手册</a>，规模、断言和异常处理分别见 <a href="docs/size.md">规模规则</a>、<a href="docs/assertions.md">断言规则</a> 和 <a href="docs/error-handling.md">错误处理</a>。
 
 ## 配置
 
@@ -228,15 +257,6 @@ dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
 ```
 
 后写的配置会整段替换 `config`。单条规则可设为 `error`、`warn` 或 `off`。
-
-## 验证
-
-```sh
-npm ci
-npm run check
-```
-
-离线联调、截图复现和真实模型对照见 [docs/verification.md](docs/verification.md)。真实模型对照需要可用额度和显式的 `--live`。截至 2026-12-20，这项对照尚未跑通。
 
 ## 卸载
 

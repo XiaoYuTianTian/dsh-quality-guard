@@ -96,7 +96,7 @@ def snapshot(hwnd):
     body = frame.crop((x, y, x + client.right, y + client.bottom))
     if body.getcolors(1) is not None:
         raise RuntimeError("PrintWindow returned an empty console; use an interactive Windows desktop.")
-    return frame, body
+    return frame, body, y
 
 
 def check_glyphs(body):
@@ -110,6 +110,31 @@ def check_glyphs(body):
     visible = {g.tobytes() for g in glyphs if g.getcolors(1) is None}
     if len(visible) != len(glyphs):
         raise RuntimeError(f"Only {len(visible)}/8 distinct visible CJK glyphs ({body.size}, cell {w}x{h}).")
+
+
+def crop_console(frame, body, client_top):
+    """Drop the empty black tail so the homepage image stays on the diagnostic text."""
+    pixels = body.load()
+    last = 0
+    right = max(1, body.width - 80)
+    for y in range(body.height):
+        for x in range(0, right, 3):
+            red, green, blue = pixels[x, y]
+            if red > 28 or green > 28 or blue > 28:
+                last = y
+                break
+    bottom = min(frame.height, client_top + last + 28)
+    if bottom < client_top + 80:
+        raise RuntimeError("Console crop removed the diagnostic text.")
+    return frame.crop((0, 0, frame.width, bottom))
+
+
+def pad_bottom(frame, height):
+    if frame.height == height:
+        return frame
+    canvas = Image.new("RGB", (frame.width, height), (12, 12, 12))
+    canvas.paste(frame, (0, 0))
+    return canvas
 
 
 def wait_ready(process, marker):
@@ -143,6 +168,8 @@ Clear-Host
     encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
     shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     frames = []
+    bodies = []
+    client_tops = []
     first_body = None
     with open("CONIN$", "rb", buffering=0) as inp, open("CONOUT$", "wb", buffering=0) as out:
         configure_console(kernel, out)
@@ -155,7 +182,7 @@ Clear-Host
                 wait_ready(process, folder / f"{n}.ready")
                 if process.poll() is not None or kernel.GetConsoleWindow() != hwnd:
                     raise RuntimeError("Lost the private PowerShell console.")
-                frame, body = snapshot(hwnd)
+                frame, body, client_top = snapshot(hwnd)
                 if probe:
                     check_glyphs(body)
                 if n == 1:
@@ -163,6 +190,8 @@ Clear-Host
                 elif first_body == body or frame.size != frames[0].size:
                     raise RuntimeError("Expected two distinct console contents of the same size.")
                 frames.append(frame)
+                bodies.append(body)
+                client_tops.append(client_top)
                 (folder / f"{n}.done").touch(exist_ok=False)
             if process.wait(timeout=30) != 0:
                 raise RuntimeError(f"PowerShell exited with status {process.returncode}.")
@@ -170,14 +199,18 @@ Clear-Host
             if process.poll() is None:
                 taskkill = Path(os.environ["SystemRoot"]) / "System32/taskkill.exe"
                 subprocess.run([taskkill, "/PID", str(process.pid), "/T", "/F"], check=True)
-    for name, frame in zip(NAMES, frames):
+    stills = [crop_console(frame, body, top) for frame, body, top in zip(frames, bodies, client_tops)]
+    height = max(frame.height for frame in stills)
+    motion = [pad_bottom(frame, height) for frame in stills]
+    for name, frame in zip(NAMES, stills):
         frame.save(folder / name)
-    frames[0].save(folder / "terminal.gif", save_all=True, append_images=frames[1:],
+    motion[0].save(folder / "terminal.gif", save_all=True, append_images=motion[1:],
                    duration=3500, loop=0)
     with Image.open(folder / "terminal.gif") as gif:
         if gif.n_frames != 2:
             raise RuntimeError("The captured GIF does not contain two frames.")
         print(f"Captured {gif.n_frames} frames, {gif.width}x{gif.height}.")
+    print("Stills " + ", ".join(f"{frame.width}x{frame.height}" for frame in stills) + ".")
 
 
 def main():

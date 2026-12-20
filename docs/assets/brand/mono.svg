@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 64 64" role="img" aria-label="dsh-quality-guard">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 128 128" role="img" aria-label="dsh-quality-guard">
   <title>dsh-quality-guard</title>
-  <g fill="#64748B">
-    <path d="M24 6H12L4 14V50L12 58H24V50H14L12 48V16L14 14H24Z M40 6H52L60 14V50L52 58H40V50H50L52 48V16L50 14H40Z"/>
-    <path d="M21 31L30 40L43 24" fill="none" stroke="#64748B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="21" cy="31" r="5.5"/>
-  </g>
+  <rect width="128" height="128" rx="30" fill="#64748B"/>
+  <path d="M46 34H34c-4 0-7 3-7 7v46c0 4 3 7 7 7h12" fill="none" stroke="#F8FAFC" stroke-width="7" stroke-linecap="round"/>
+  <path d="M82 34h12c4 0 7 3 7 7v46c0 4-3 7-7 7H82" fill="none" stroke="#F8FAFC" stroke-width="7" stroke-linecap="round"/>
+  <path d="M46 66l12 12 24-28" fill="none" stroke="#F8FAFC" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
