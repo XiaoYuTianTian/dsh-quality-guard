@@ -45,14 +45,14 @@ The plugin reports problems. It does not rewrite or roll back code.
 
 ## Intercept in action
 
-A six-parameter function is blocked. After it is reduced to five parameters and the recheck passes, the turn can finish.
+In dsh web, an edit to `demo.py` that raises `run` to six parameters is blocked with `QG103`. After the function is reduced to five parameters and the recheck passes, the turn can finish.
 
 <p align="center">
-  <img src="docs/assets/intercept.png" alt="Six-parameter function intercepted" width="920">
+  <img src="docs/assets/web-intercept.png" alt="dsh web blocks a six-parameter function" width="920">
 </p>
 
 <p align="center">
-  <img src="docs/assets/verified.png" alt="Recheck passed after the function was reduced to five parameters" width="920">
+  <img src="docs/assets/web-verified.png" alt="dsh web recheck passes after the function is reduced to five parameters" width="920">
 </p>
 
 ## Install
@@ -68,7 +68,7 @@ Restart the profile after install. The plugin loads automatically.
 
 ## First run
 
-Ask `dsh` to write a function in an empty directory. If the current edit exceeds a limit, the terminal shows a `[quality-guard]` diagnostic, such as `QG103` and the actual parameter count. After the fix passes the recheck, the status becomes `passed`.
+In dsh web, ask the assistant to edit a function. If the current edit exceeds a limit, the conversation shows a `quality-guard` diagnostic, such as `QG103` and the actual parameter count. After the fix passes the recheck, the turn can finish.
 
 ## Rule catalog
 

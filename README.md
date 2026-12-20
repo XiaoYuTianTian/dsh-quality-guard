@@ -45,14 +45,14 @@
 
 ## 拦截现场
 
-写入 6 参数函数后被拦住；改回 5 个参数并复检通过后，这一轮才能结束。
+在 dsh web 中编辑 `demo.py`。函数被改成 6 个参数后，质量护栏注入 `QG103`，这一轮继续修复；改回 5 个参数并复检通过后，回合才结束。
 
 <p align="center">
-  <img src="docs/assets/intercept.png" alt="写入 6 参数函数后被拦截" width="920">
+  <img src="docs/assets/web-intercept.png" alt="dsh web 中写入 6 参数函数后被拦截" width="920">
 </p>
 
 <p align="center">
-  <img src="docs/assets/verified.png" alt="修复为 5 参数后复检通过" width="920">
+  <img src="docs/assets/web-verified.png" alt="dsh web 中修复为 5 参数后复检通过" width="920">
 </p>
 
 ## 安装
@@ -68,7 +68,7 @@ dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
 
 ## 第一次体验
 
-在空目录里让 `dsh` 写一个函数。若本轮改动超过阈值，终端会出现 `[quality-guard]` 诊断，例如 `QG103` 和实际参数个数。修好并通过复检后，状态变为 `passed`。
+在 dsh web 里让助手改一个函数。若本轮改动超过阈值，对话里会出现 `quality-guard` 诊断，例如 `QG103` 和实际参数个数。修好并通过复检后，这一轮才会结束。
 
 ## 拦截清单
 
