@@ -45,14 +45,14 @@
 
 ## 拦截现场
 
-在 dsh web 中编辑 `demo.py`。函数被改成 6 个参数后，质量护栏注入 `QG103`，这一轮继续修复；改回 5 个参数并复检通过后，回合才结束。
+在本机 dsh web 中让助手创建 `demo.py`。写入 6 个参数的 `run` 后，对话出现质量护栏提示「函数 run 参数个数 6 超过 5」，这一轮继续修复。改成 5 个参数后，右侧预览显示修复结果，回合结束。
 
 <p align="center">
-  <img src="docs/assets/web-intercept.png" alt="dsh web 中写入 6 参数函数后被拦截" width="920">
+  <img src="docs/assets/web-intercept.png" alt="本机 dsh web 写入 6 参数函数后被质量护栏拦截" width="920">
 </p>
 
 <p align="center">
-  <img src="docs/assets/web-verified.png" alt="dsh web 中修复为 5 参数后复检通过" width="920">
+  <img src="docs/assets/web-verified.png" alt="本机 dsh web 修复为 5 参数后回合结束" width="920">
 </p>
 
 ## 安装
