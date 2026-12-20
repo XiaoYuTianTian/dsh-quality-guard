@@ -59,8 +59,8 @@ dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
     <tr>
       <th align="left">编号</th>
       <th align="left">维度</th>
-      <th align="left">默认口径</th>
-      <th align="left">默认动作</th>
+      <th align="left">口径</th>
+      <th align="left">动作</th>
     </tr>
   </thead>
   <tbody>
@@ -98,73 +98,73 @@ dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
     <tr>
       <th align="left">编号</th>
       <th align="left">维度</th>
-      <th align="left">检查什么</th>
-      <th align="left">默认口径</th>
-      <th align="left">默认动作</th>
+      <th align="left">说明</th>
+      <th align="left">口径</th>
+      <th align="left">动作</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>QG105</code></td>
       <td>文件 token</td>
-      <td>单文件规模，注释和空白不计</td>
+      <td>单文件规模</td>
       <td>大于 5000，且本轮继续增长</td>
       <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
     </tr>
     <tr>
       <td><code>QG106</code></td>
       <td>模块 token</td>
-      <td>按显式目录、最近清单或首级源码目录汇总</td>
+      <td>按目录或清单汇总</td>
       <td>大于 30000，且本轮继续增长</td>
       <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
     </tr>
     <tr>
       <td><code>QG107</code></td>
       <td>控制流嵌套</td>
-      <td>函数内分支、循环、switch、try 的最深路径</td>
+      <td>函数内最深控制流</td>
       <td>大于 4</td>
       <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
     </tr>
     <tr>
       <td><code>QG201</code></td>
       <td>无效断言</td>
-      <td>恒通过的断言，例如 <code>assert True</code></td>
-      <td>能判定一定通过时报告</td>
+      <td>恒通过断言，如 <code>assert True</code></td>
+      <td>能判定一定通过</td>
       <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
     </tr>
     <tr>
       <td><code>QG202</code></td>
       <td>断言弱化</td>
-      <td>删掉最后有效断言，或把相等检查改成真值检查</td>
-      <td>相对本轮编辑前变弱</td>
+      <td>最后有效断言消失，或相等检查改成真值检查</td>
+      <td>比本轮编辑前更弱</td>
       <td><img alt="告警" src="https://img.shields.io/badge/%E5%91%8A%E8%AD%A6-warn-B54708"></td>
     </tr>
     <tr>
       <td><code>QG203</code></td>
-      <td>跳过或独占测试</td>
-      <td>新增 skip、todo、only 等标记</td>
-      <td>本轮新引入时报告</td>
+      <td>跳过测试</td>
+      <td>新增 skip、todo、only</td>
+      <td>本轮新引入</td>
       <td><img alt="告警" src="https://img.shields.io/badge/%E5%91%8A%E8%AD%A6-warn-B54708"></td>
     </tr>
     <tr>
       <td><code>QG301</code></td>
-      <td>吞掉异常</td>
-      <td>空 <code>catch</code>，或 Python 的 <code>except: pass</code></td>
-      <td>本轮新增或改动的空处理</td>
+      <td>吞错</td>
+      <td>空 <code>catch</code> 或 <code>except: pass</code></td>
+      <td>本轮新增或改动</td>
       <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
     </tr>
     <tr>
       <td><code>QG302</code></td>
       <td>异常降级</td>
-      <td>捕获后只打日志，或直接返回默认值</td>
-      <td>本轮新增的静默降级</td>
+      <td>只打日志，或直接返回默认值</td>
+      <td>本轮新增</td>
       <td><img alt="告警" src="https://img.shields.io/badge/%E5%91%8A%E8%AD%A6-warn-B54708"></td>
     </tr>
     <tr>
       <td><code>QG303</code></td>
       <td>错误处理改弱</td>
       <td>从抛错改为返回成功</td>
-      <td>相对本轮编辑前变弱</td>
+      <td>比本轮编辑前更弱</td>
       <td><img alt="告警" src="https://img.shields.io/badge/%E5%91%8A%E8%AD%A6-warn-B54708"></td>
     </tr>
   </tbody>

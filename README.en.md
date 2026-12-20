@@ -55,8 +55,8 @@ The original four checks remain: cyclomatic complexity, function tokens, paramet
     <tr>
       <th align="left">ID</th>
       <th align="left">Dimension</th>
-      <th align="left">Default limit</th>
-      <th align="left">Default action</th>
+      <th align="left">Limit</th>
+      <th align="left">Action</th>
     </tr>
   </thead>
   <tbody>
@@ -94,73 +94,73 @@ The original four checks remain: cyclomatic complexity, function tokens, paramet
     <tr>
       <th align="left">ID</th>
       <th align="left">Dimension</th>
-      <th align="left">What it checks</th>
-      <th align="left">Default limit</th>
-      <th align="left">Default action</th>
+      <th align="left">Check</th>
+      <th align="left">Limit</th>
+      <th align="left">Action</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>QG105</code></td>
       <td>File tokens</td>
-      <td>Size of one file, excluding comments and whitespace</td>
-      <td>Greater than 5000 and still growing this turn</td>
+      <td>Size of one file</td>
+      <td>Over 5000 and still growing</td>
       <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
     </tr>
     <tr>
       <td><code>QG106</code></td>
       <td>Module tokens</td>
-      <td>Grouped by explicit directory, nearest manifest, or first source subdirectory</td>
-      <td>Greater than 30000 and still growing this turn</td>
+      <td>Grouped by directory or manifest</td>
+      <td>Over 30000 and still growing</td>
       <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
     </tr>
     <tr>
       <td><code>QG107</code></td>
       <td>Control-flow nesting</td>
-      <td>Deepest path of branches, loops, switch, and try inside a function</td>
+      <td>Deepest control flow in a function</td>
       <td>Greater than 4</td>
       <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
     </tr>
     <tr>
       <td><code>QG201</code></td>
       <td>Invalid assertion</td>
-      <td>Assertions that always pass, such as <code>assert True</code></td>
-      <td>Reported when the check is provably true</td>
+      <td>Always-true checks such as <code>assert True</code></td>
+      <td>Provably always true</td>
       <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
     </tr>
     <tr>
       <td><code>QG202</code></td>
       <td>Weakened assertion</td>
-      <td>The last real check is removed, or equality becomes a truthiness check</td>
-      <td>Weaker than the file before this turn</td>
+      <td>Last real check removed, or equality weakened</td>
+      <td>Weaker than before this turn</td>
       <td><img alt="Warn" src="https://img.shields.io/badge/warn-warn-B54708"></td>
     </tr>
     <tr>
       <td><code>QG203</code></td>
-      <td>Skipped or focused tests</td>
+      <td>Skipped tests</td>
       <td>New skip, todo, or only markers</td>
-      <td>Reported when introduced this turn</td>
+      <td>Introduced this turn</td>
       <td><img alt="Warn" src="https://img.shields.io/badge/warn-warn-B54708"></td>
     </tr>
     <tr>
       <td><code>QG301</code></td>
       <td>Swallowed error</td>
-      <td>Empty <code>catch</code>, or Python <code>except: pass</code></td>
-      <td>Empty handlers added or changed this turn</td>
+      <td>Empty <code>catch</code> or <code>except: pass</code></td>
+      <td>Added or changed this turn</td>
       <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
     </tr>
     <tr>
       <td><code>QG302</code></td>
       <td>Silent fallback</td>
-      <td>A handler only logs, or returns a default value</td>
-      <td>Silent fallbacks added this turn</td>
+      <td>Logs only, or returns a default</td>
+      <td>Added this turn</td>
       <td><img alt="Warn" src="https://img.shields.io/badge/warn-warn-B54708"></td>
     </tr>
     <tr>
       <td><code>QG303</code></td>
       <td>Weakened error handling</td>
-      <td>A throw or raise becomes a success return</td>
-      <td>Weaker than the file before this turn</td>
+      <td>Throw or raise becomes a success return</td>
+      <td>Weaker than before this turn</td>
       <td><img alt="Warn" src="https://img.shields.io/badge/warn-warn-B54708"></td>
     </tr>
   </tbody>
