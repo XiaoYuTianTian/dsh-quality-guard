@@ -72,55 +72,57 @@ dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
 
 ## 拦截清单
 
-原先的四项仍在：圈复杂度、函数 token、函数参数、调用链深度。另外还有 9 个维度，覆盖文件规模、断言和异常处理。默认拦截 9 项，默认告警 4 项。
+支持 7 种语言，按函数与规模、断言与测试、异常处理列出检查维度。默认拦截 9 项，默认告警 4 项。
 
 <p>
-  <img alt="原有维度 4" src="https://img.shields.io/badge/%E5%8E%9F%E6%9C%89%E7%BB%B4%E5%BA%A6-4-475467">
-  <img alt="新增维度 9" src="https://img.shields.io/badge/%E6%96%B0%E5%A2%9E%E7%BB%B4%E5%BA%A6-9-0F766E">
+  <img alt="7 种语言" src="https://img.shields.io/badge/%E8%AF%AD%E8%A8%80-7-0F766E">
+  <img alt="13 项检查" src="https://img.shields.io/badge/%E6%A3%80%E6%9F%A5-13-475467">
   <img alt="默认拦截 9" src="https://img.shields.io/badge/%E9%BB%98%E8%AE%A4%E6%8B%A6%E6%88%AA-9-B42318">
   <img alt="默认告警 4" src="https://img.shields.io/badge/%E9%BB%98%E8%AE%A4%E5%91%8A%E8%AD%A6-4-B54708">
 </p>
 
-### 原有维度
+### 语言
 
 <table>
   <thead>
     <tr>
-      <th align="left">编号</th>
-      <th align="left">维度</th>
-      <th align="left">口径</th>
-      <th align="left">动作</th>
+      <th align="left">语言</th>
+      <th align="left">文件</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>QG101</code></td>
-      <td>圈复杂度</td>
-      <td>大于 8</td>
-      <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
+      <td>Java</td>
+      <td><code>.java</code></td>
     </tr>
     <tr>
-      <td><code>QG102</code></td>
-      <td>函数 token</td>
-      <td>大于 850，不计注释和空白</td>
-      <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
+      <td>Go</td>
+      <td><code>.go</code></td>
     </tr>
     <tr>
-      <td><code>QG103</code></td>
-      <td>函数参数</td>
-      <td>大于 5，Go 接收者不计入</td>
-      <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
+      <td>Python</td>
+      <td><code>.py</code></td>
     </tr>
     <tr>
-      <td><code>QG104</code></td>
-      <td>调用链深度</td>
-      <td>大于 5，<code>A→B</code> 算 1</td>
-      <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
+      <td>TypeScript</td>
+      <td><code>.ts</code>、<code>.tsx</code></td>
+    </tr>
+    <tr>
+      <td>C</td>
+      <td><code>.c</code>、<code>.h</code></td>
+    </tr>
+    <tr>
+      <td>C++</td>
+      <td><code>.cc</code>、<code>.cpp</code>、<code>.cxx</code>、<code>.hpp</code>、<code>.hh</code>、<code>.hxx</code></td>
+    </tr>
+    <tr>
+      <td>Rust</td>
+      <td><code>.rs</code></td>
     </tr>
   </tbody>
 </table>
 
-### 新增维度
+### 函数与规模
 
 <table>
   <thead>
@@ -133,6 +135,34 @@ dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td><code>QG101</code></td>
+      <td>圈复杂度</td>
+      <td>函数内分支与循环复杂度</td>
+      <td>大于 8</td>
+      <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
+    </tr>
+    <tr>
+      <td><code>QG102</code></td>
+      <td>函数 token</td>
+      <td>单个函数的词法规模</td>
+      <td>大于 850，不计注释和空白</td>
+      <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
+    </tr>
+    <tr>
+      <td><code>QG103</code></td>
+      <td>函数参数</td>
+      <td>函数签名中的参数个数</td>
+      <td>大于 5，Go 接收者不计入</td>
+      <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
+    </tr>
+    <tr>
+      <td><code>QG104</code></td>
+      <td>调用链深度</td>
+      <td>项目内函数调用层级</td>
+      <td>大于 5，<code>A→B</code> 算 1</td>
+      <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
+    </tr>
     <tr>
       <td><code>QG105</code></td>
       <td>文件 token</td>
@@ -154,6 +184,22 @@ dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
       <td>大于 4</td>
       <td><img alt="拦截" src="https://img.shields.io/badge/%E6%8B%A6%E6%88%AA-error-B42318"></td>
     </tr>
+  </tbody>
+</table>
+
+### 断言与测试
+
+<table>
+  <thead>
+    <tr>
+      <th align="left">编号</th>
+      <th align="left">维度</th>
+      <th align="left">说明</th>
+      <th align="left">口径</th>
+      <th align="left">动作</th>
+    </tr>
+  </thead>
+  <tbody>
     <tr>
       <td><code>QG201</code></td>
       <td>无效断言</td>
@@ -175,6 +221,22 @@ dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
       <td>本轮新引入</td>
       <td><img alt="告警" src="https://img.shields.io/badge/%E5%91%8A%E8%AD%A6-warn-B54708"></td>
     </tr>
+  </tbody>
+</table>
+
+### 异常处理
+
+<table>
+  <thead>
+    <tr>
+      <th align="left">编号</th>
+      <th align="left">维度</th>
+      <th align="left">说明</th>
+      <th align="left">口径</th>
+      <th align="left">动作</th>
+    </tr>
+  </thead>
+  <tbody>
     <tr>
       <td><code>QG301</code></td>
       <td>吞错</td>

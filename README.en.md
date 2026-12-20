@@ -72,55 +72,57 @@ In dsh web, ask the assistant to edit a function. If the current edit exceeds a 
 
 ## Rule catalog
 
-The original four checks remain: cyclomatic complexity, function tokens, parameter count, and call depth. Nine more dimensions cover file and module size, nesting, assertions, and error handling. Nine rules block by default. Four rules warn by default.
+Seven languages are supported. Checks are grouped by functions and size, assertions and tests, and error handling. Nine rules block by default. Four rules warn by default.
 
 <p>
-  <img alt="Original dimensions 4" src="https://img.shields.io/badge/original-4-475467">
-  <img alt="Added dimensions 9" src="https://img.shields.io/badge/added-9-0F766E">
+  <img alt="7 languages" src="https://img.shields.io/badge/languages-7-0F766E">
+  <img alt="13 checks" src="https://img.shields.io/badge/checks-13-475467">
   <img alt="Block by default 9" src="https://img.shields.io/badge/block-9-B42318">
   <img alt="Warn by default 4" src="https://img.shields.io/badge/warn-4-B54708">
 </p>
 
-### Original dimensions
+### Languages
 
 <table>
   <thead>
     <tr>
-      <th align="left">ID</th>
-      <th align="left">Dimension</th>
-      <th align="left">Limit</th>
-      <th align="left">Action</th>
+      <th align="left">Language</th>
+      <th align="left">Files</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>QG101</code></td>
-      <td>Cyclomatic complexity</td>
-      <td>Greater than 8</td>
-      <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
+      <td>Java</td>
+      <td><code>.java</code></td>
     </tr>
     <tr>
-      <td><code>QG102</code></td>
-      <td>Function tokens</td>
-      <td>Greater than 850, excluding comments and whitespace</td>
-      <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
+      <td>Go</td>
+      <td><code>.go</code></td>
     </tr>
     <tr>
-      <td><code>QG103</code></td>
-      <td>Function parameters</td>
-      <td>Greater than 5; Go receivers are excluded</td>
-      <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
+      <td>Python</td>
+      <td><code>.py</code></td>
     </tr>
     <tr>
-      <td><code>QG104</code></td>
-      <td>Call-chain depth</td>
-      <td>Greater than 5; <code>A→B</code> counts as 1</td>
-      <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
+      <td>TypeScript</td>
+      <td><code>.ts</code>, <code>.tsx</code></td>
+    </tr>
+    <tr>
+      <td>C</td>
+      <td><code>.c</code>, <code>.h</code></td>
+    </tr>
+    <tr>
+      <td>C++</td>
+      <td><code>.cc</code>, <code>.cpp</code>, <code>.cxx</code>, <code>.hpp</code>, <code>.hh</code>, <code>.hxx</code></td>
+    </tr>
+    <tr>
+      <td>Rust</td>
+      <td><code>.rs</code></td>
     </tr>
   </tbody>
 </table>
 
-### Added dimensions
+### Functions and size
 
 <table>
   <thead>
@@ -133,6 +135,34 @@ The original four checks remain: cyclomatic complexity, function tokens, paramet
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td><code>QG101</code></td>
+      <td>Cyclomatic complexity</td>
+      <td>Branches and loops in a function</td>
+      <td>Greater than 8</td>
+      <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
+    </tr>
+    <tr>
+      <td><code>QG102</code></td>
+      <td>Function tokens</td>
+      <td>Lexical size of one function</td>
+      <td>Greater than 850, excluding comments and whitespace</td>
+      <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
+    </tr>
+    <tr>
+      <td><code>QG103</code></td>
+      <td>Function parameters</td>
+      <td>Parameters in the function signature</td>
+      <td>Greater than 5; Go receivers are excluded</td>
+      <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
+    </tr>
+    <tr>
+      <td><code>QG104</code></td>
+      <td>Call-chain depth</td>
+      <td>Call levels among project functions</td>
+      <td>Greater than 5; <code>A→B</code> counts as 1</td>
+      <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
+    </tr>
     <tr>
       <td><code>QG105</code></td>
       <td>File tokens</td>
@@ -154,6 +184,22 @@ The original four checks remain: cyclomatic complexity, function tokens, paramet
       <td>Greater than 4</td>
       <td><img alt="Block" src="https://img.shields.io/badge/block-error-B42318"></td>
     </tr>
+  </tbody>
+</table>
+
+### Assertions and tests
+
+<table>
+  <thead>
+    <tr>
+      <th align="left">ID</th>
+      <th align="left">Dimension</th>
+      <th align="left">Check</th>
+      <th align="left">Limit</th>
+      <th align="left">Action</th>
+    </tr>
+  </thead>
+  <tbody>
     <tr>
       <td><code>QG201</code></td>
       <td>Invalid assertion</td>
@@ -175,6 +221,22 @@ The original four checks remain: cyclomatic complexity, function tokens, paramet
       <td>Introduced this turn</td>
       <td><img alt="Warn" src="https://img.shields.io/badge/warn-warn-B54708"></td>
     </tr>
+  </tbody>
+</table>
+
+### Error handling
+
+<table>
+  <thead>
+    <tr>
+      <th align="left">ID</th>
+      <th align="left">Dimension</th>
+      <th align="left">Check</th>
+      <th align="left">Limit</th>
+      <th align="left">Action</th>
+    </tr>
+  </thead>
+  <tbody>
     <tr>
       <td><code>QG301</code></td>
       <td>Swallowed error</td>
