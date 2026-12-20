@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        node: [24.24.0, 26.15.1]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install
+      - run: npm run typecheck
+      - run: npx vitest run tests/metrics.test.ts tests/call-graph.test.ts tests/guard.test.ts
+      - run: npm run build
+      - name: Confirm committed build output
+        shell: bash
+        run: git diff --exit-code -- lib

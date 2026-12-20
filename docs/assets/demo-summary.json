@@ -1,0 +1,7 @@
+{
+  "note": "本地模拟模型驱动真实 dsh，不消耗 API 额度",
+  "repaired": true,
+  "written": "def run(a, b, c, d, e):\n    return a\n",
+  "exitCode": 0,
+  "workspace": "C:\\Users\\JIANGX~1\\AppData\\Local\\Temp\\qg-demo-kBmFj3"
+}

@@ -1,0 +1,193 @@
+import { createHash } from 'node:crypto'
+import type { Node } from 'web-tree-sitter'
+import type { GuardConfig } from '../config.js'
+import {
+  CALL_TYPES,
+  COMMENT_TYPES,
+  DECISION_TYPES,
+  FUNCTION_TYPES,
+  PARAM_LIST_TYPES,
+  PARAM_TYPES,
+  languageFromPath,
+} from './languages.js'
+import { parseSource } from './parser.js'
+import type { FileAnalysis, FunctionMetric, LanguageId } from './types.js'
+
+function hashText(text: string): string {
+  return createHash('sha1').update(text).digest('hex')
+}
+
+function isComment(node: Node): boolean {
+  return COMMENT_TYPES.has(node.type)
+}
+
+function walk(node: Node, visit: (node: Node) => void): void {
+  visit(node)
+  for (const child of node.children) walk(child, visit)
+}
+
+function walkSkippingNestedFunctions(node: Node, language: LanguageId, visit: (node: Node) => void, isRoot = true): void {
+  if (!isRoot && FUNCTION_TYPES[language].includes(node.type)) return
+  visit(node)
+  for (const child of node.children) walkSkippingNestedFunctions(child, language, visit, false)
+}
+
+function functionName(node: Node): string {
+  const named = node.childForFieldName('name')
+  if (named?.text) return named.text
+  const declarator = node.childForFieldName('declarator')
+  if (declarator) {
+    const inner = declarator.childForFieldName('declarator') ?? declarator
+    const id = inner.descendantsOfType('identifier')[0] ?? inner.descendantsOfType('field_identifier')[0]
+    if (id?.text) return id.text
+  }
+  const parent = node.parent
+  if (parent?.type === 'variable_declarator' || parent?.type === 'lexical_declaration' || parent?.type === 'assignment') {
+    const id = parent.childForFieldName('name') ?? parent.descendantsOfType('identifier')[0]
+    if (id?.text) return id.text
+  }
+  return '<anonymous>'
+}
+
+function parameterList(node: Node, language: LanguageId): Node | undefined {
+  const direct = node.childForFieldName('parameters')
+  if (direct) return direct
+  const declarator = node.childForFieldName('declarator')
+  if (declarator) {
+    const nested = declarator.descendantsOfType(PARAM_LIST_TYPES[language][0] ?? 'parameter_list')[0]
+    if (nested) return nested
+  }
+  return node.descendantsOfType(PARAM_LIST_TYPES[language][0] ?? 'parameters')[0]
+}
+
+function countParams(node: Node, language: LanguageId): number {
+  const list = parameterList(node, language)
+  if (!list) return 0
+  if (language === 'go') {
+    let count = 0
+    for (const child of list.namedChildren) {
+      if (child.type === 'parameter_declaration' || child.type === 'variadic_parameter_declaration') {
+        const names = child.childrenForFieldName('name')
+        count += Math.max(names.length, 1)
+      }
+    }
+    return count
+  }
+  if (language === 'python') {
+    return list.namedChildren.filter(child => PARAM_TYPES.python.includes(child.type)).length
+  }
+  return list.namedChildren.filter(child => PARAM_TYPES[language].includes(child.type)).length
+}
+
+function countTokens(node: Node, language: LanguageId): number {
+  let count = 0
+  walkSkippingNestedFunctions(node, language, (current) => {
+    if (current.childCount === 0 && !isComment(current) && current.text.trim() !== '') count += 1
+  })
+  return count
+}
+
+function complexity(node: Node, language: LanguageId): number {
+  let score = 1
+  const decisions = new Set(DECISION_TYPES[language])
+  walkSkippingNestedFunctions(node, language, (current) => {
+    if (decisions.has(current.type)) score += 1
+    if (current.type === 'binary_expression' || current.type === 'boolean_operator') {
+      const op = current.childForFieldName('operator')?.text
+        ?? current.children.find(child => child.childCount === 0)?.text
+      if (op === '&&' || op === '||' || op === 'and' || op === 'or') score += 1
+    }
+  })
+  return score
+}
+
+function calleeName(node: Node, language: LanguageId): string | undefined {
+  if (language === 'java' && node.type === 'method_invocation') {
+    return node.childForFieldName('name')?.text
+  }
+  if (language === 'python' && node.type === 'call') {
+    const fn = node.childForFieldName('function')
+    if (!fn) return undefined
+    if (fn.type === 'identifier') return fn.text
+    if (fn.type === 'attribute') return fn.childForFieldName('attribute')?.text
+    return undefined
+  }
+  const fn = node.childForFieldName('function') ?? node.childForFieldName('name')
+  if (!fn) return undefined
+  if (fn.type === 'identifier' || fn.type === 'field_identifier') return fn.text
+  const field = fn.childForFieldName('field') ?? fn.childForFieldName('property') ?? fn.childForFieldName('name')
+  if (field?.text) return field.text
+  const ids = fn.descendantsOfType('identifier')
+  return ids.at(-1)?.text
+}
+
+function collectCallees(node: Node, language: LanguageId): string[] {
+  const names: string[] = []
+  const calls = new Set(CALL_TYPES[language])
+  walkSkippingNestedFunctions(node, language, (current) => {
+    if (!calls.has(current.type)) return
+    const name = calleeName(current, language)
+    if (name) names.push(name)
+  })
+  return names
+}
+
+function collectFunctions(root: Node, language: LanguageId, file: string): FunctionMetric[] {
+  const functions: FunctionMetric[] = []
+  const types = new Set(FUNCTION_TYPES[language])
+  walk(root, (node) => {
+    if (!types.has(node.type)) return
+    if ((language === 'typescript' || language === 'tsx') && (node.type === 'arrow_function' || node.type === 'function_expression')) {
+      const parent = node.parent
+      const assigned = parent?.type === 'variable_declarator' || parent?.type === 'public_field_definition' || parent?.type === 'assignment_expression'
+      if (!assigned && !node.childForFieldName('name')) return
+    }
+    functions.push({
+      file,
+      language,
+      name: functionName(node),
+      startLine: node.startPosition.row + 1,
+      endLine: node.endPosition.row + 1,
+      complexity: complexity(node, language),
+      tokens: countTokens(node, language),
+      params: countParams(node, language),
+      bodyHash: hashText(node.text),
+      callees: collectCallees(node, language),
+    })
+  })
+  return functions
+}
+
+export async function analyzeSource(
+  file: string,
+  source: string,
+  _config: GuardConfig,
+): Promise<FileAnalysis> {
+  const language = languageFromPath(file)
+  if (!language) {
+    return { file, language: 'python', functions: [], parseError: `unsupported file: ${file}` }
+  }
+  try {
+    const tree = await parseSource(language, source)
+    if (tree.rootNode.hasError) {
+      return {
+        file,
+        language,
+        functions: collectFunctions(tree.rootNode, language, file),
+        parseError: `parse error in ${file}`,
+      }
+    }
+    return {
+      file,
+      language,
+      functions: collectFunctions(tree.rootNode, language, file),
+    }
+  } catch (error) {
+    return {
+      file,
+      language,
+      functions: [],
+      parseError: error instanceof Error ? error.message : String(error),
+    }
+  }
+}
