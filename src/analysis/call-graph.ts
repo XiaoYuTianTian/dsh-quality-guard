@@ -1,7 +1,7 @@
 import type { CallDepthMetric, FunctionMetric } from './types.js'
 
 function keyOf(fn: FunctionMetric): string {
-  return `${fn.file}#${fn.name}#${fn.startLine}`
+  return `${fn.identity}#${fn.startLine}`
 }
 
 export function computeCallDepths(functions: FunctionMetric[]): CallDepthMetric[] {
@@ -49,6 +49,7 @@ export function computeCallDepths(functions: FunctionMetric[]): CallDepthMetric[
   return functions.map((fn) => {
     const result = longest(keyOf(fn), new Set())
     return {
+      identity: fn.identity,
       file: fn.file,
       name: fn.name,
       startLine: fn.startLine,

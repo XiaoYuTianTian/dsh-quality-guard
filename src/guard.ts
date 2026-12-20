@@ -1,23 +1,31 @@
 import type { GuardConfig } from './config.js'
-import { analyzeProject } from './analysis/project.js'
-import type { FunctionMetric, Violation } from './analysis/types.js'
+import { analyzeProject, type AnalysisCache } from './analysis/project.js'
+import { compareAssertions } from './analysis/assertions.js'
+import { compareErrors } from './analysis/error-handling.js'
+import { sizeFindings } from './analysis/size.js'
+import type { CheckResult, Finding, FunctionMetric } from './analysis/types.js'
+import { diagnose } from './diagnostics.js'
+import { Snapshot } from './workspace.js'
+export { formatViolations } from './diagnostics.js'
 
-function fnKey(fn: FunctionMetric): string {
-  return `${fn.file}#${fn.name}`
+export class TurnCache {
+  baseline: AnalysisCache = new Map()
+  latest: AnalysisCache = new Map()
 }
 
-function changedFunctions(before: FunctionMetric[], after: FunctionMetric[]): FunctionMetric[] {
-  const previous = new Map(before.map(fn => [fnKey(fn), fn.bodyHash]))
-  return after.filter((fn) => previous.get(fnKey(fn)) !== fn.bodyHash)
-}
-
-export function formatViolations(violations: Violation[]): string {
-  if (violations.length === 0) return '质量护栏：未发现需要修复的问题。'
-  const lines = ['质量护栏发现以下问题，请先修复再结束：']
-  for (const item of violations) {
-    lines.push(`- ${item.message}`)
-  }
-  return lines.join('\n')
+function functionFindings(fn: FunctionMetric, config: GuardConfig): Finding[] {
+  const measures = [
+    ['complexity', '圈复杂度', config.maxComplexity],
+    ['tokens', 'token 数', config.maxTokens],
+    ['params', '参数个数', config.maxParams],
+    ['nesting', '嵌套深度', config.maxNesting],
+  ] as const
+  return measures.flatMap(([kind, label, limit]) => {
+    const actual = fn[kind]
+    if (actual <= limit) return []
+    return [{ kind, file: fn.file, line: fn.startLine, name: fn.name, actual, limit,
+      message: `函数 ${fn.name} ${label} ${actual} 超过 ${limit}` }]
+  })
 }
 
 export async function evaluateTurn(
@@ -25,78 +33,53 @@ export async function evaluateTurn(
   before: Map<string, string>,
   after: Map<string, string>,
   config: GuardConfig,
-): Promise<{ violations: Violation[] }> {
-  const previous = await analyzeProject(root, before, config)
-  const current = await analyzeProject(root, after, config)
-  const changed = changedFunctions(previous.functions, current.functions)
-  const changedKeys = new Set(changed.map(fnKey))
-  const violations: Violation[] = []
-
+  cache = new TurnCache(),
+  signal?: AbortSignal,
+): Promise<CheckResult> {
+  const previous = await analyzeProject(root, before, config, cache.baseline, signal)
+  for (const [path, entry] of cache.baseline) {
+    if (after.get(path) === entry.source) cache.latest.set(path, entry)
+  }
+  const current = await analyzeProject(root, after, config, cache.latest, signal)
+  const old = new Map(previous.files.map(file => [file.file, file]))
+  const findings: Finding[] = after instanceof Snapshot ? [...after.issues] : []
+  if (before instanceof Snapshot) {
+    for (const issue of before.issues) {
+      if (!findings.some(f => f.file === issue.file)) findings.push({ ...issue, message: `基线：${issue.message}` })
+    }
+  }
   for (const file of current.files) {
-    if (file.parseError && after.get(file.file) !== before.get(file.file)) {
-      violations.push({
-        kind: 'parse',
-        file: file.file,
-        message: `${file.file} 解析失败：${file.parseError}`,
-      })
+    const prior = old.get(file.file)
+    if (file.parseError) {
+      findings.push({ kind: 'parse', file: file.file, line: 1, message: file.parseError })
+      continue
     }
+    if (file === prior) continue
+    const hashes = new Map<string, number>()
+    for (const fn of prior?.functions ?? []) {
+      const key = fn.identity + fn.bodyHash
+      hashes.set(key, (hashes.get(key) ?? 0) + 1)
+    }
+    for (const fn of file.functions) {
+      const key = fn.identity + fn.bodyHash
+      const count = hashes.get(key) ?? 0
+      if (count) hashes.set(key, count - 1)
+      else findings.push(...functionFindings(fn, config))
+    }
+    if (file.assertions) findings.push(...compareAssertions(prior?.assertions, file.assertions))
+    if (file.errors) findings.push(...compareErrors(prior?.errors, file.errors))
   }
+  findings.push(...sizeFindings(previous.files, current.files, before instanceof Snapshot ? before.manifests : [],
+    after instanceof Snapshot ? after.manifests : [], config))
 
-  for (const fn of changed) {
-    if (fn.complexity > config.maxComplexity) {
-      violations.push({
-        kind: 'complexity',
-        file: fn.file,
-        name: fn.name,
-        line: fn.startLine,
-        actual: fn.complexity,
-        limit: config.maxComplexity,
-        message: `${fn.file}:${fn.startLine} 函数 ${fn.name} 圈复杂度 ${fn.complexity} 超过 ${config.maxComplexity}`,
-      })
-    }
-    if (fn.tokens > config.maxTokens) {
-      violations.push({
-        kind: 'tokens',
-        file: fn.file,
-        name: fn.name,
-        line: fn.startLine,
-        actual: fn.tokens,
-        limit: config.maxTokens,
-        message: `${fn.file}:${fn.startLine} 函数 ${fn.name} token 数 ${fn.tokens} 超过 ${config.maxTokens}`,
-      })
-    }
-    if (fn.params > config.maxParams) {
-      violations.push({
-        kind: 'params',
-        file: fn.file,
-        name: fn.name,
-        line: fn.startLine,
-        actual: fn.params,
-        limit: config.maxParams,
-        message: `${fn.file}:${fn.startLine} 函数 ${fn.name} 参数个数 ${fn.params} 超过 ${config.maxParams}`,
-      })
-    }
-  }
-
-  const previousDepth = new Map(previous.depths.map(item => [`${item.file}#${item.name}`, item.depth]))
+  const previousDepth = new Map(previous.depths.map(item => [item.identity, item.depth]))
   for (const item of current.depths) {
-    if (item.depth <= config.maxCallDepth) continue
-    const key = `${item.file}#${item.name}`
-    const beforeDepth = previousDepth.get(key) ?? 0
-    const involved = item.chain.some(name => [...changedKeys].some(changedKey => changedKey.endsWith(`#${name}`)))
-    if (!involved && item.depth <= beforeDepth) continue
-    if (involved || item.depth > beforeDepth) {
-      violations.push({
-        kind: 'callDepth',
-        file: item.file,
-        name: item.name,
-        line: item.startLine,
-        actual: item.depth,
-        limit: config.maxCallDepth,
-        message: `${item.file}:${item.startLine} 函数 ${item.name} 调用链深度 ${item.depth} 超过 ${config.maxCallDepth}（${item.chain.join(' → ')}）`,
-      })
-    }
+    if (item.depth <= Math.max(config.maxCallDepth, previousDepth.get(item.identity) ?? 0)) continue
+    findings.push({
+      kind: 'callDepth', file: item.file, name: item.name, line: item.startLine,
+      actual: item.depth, limit: config.maxCallDepth,
+      message: `函数 ${item.name} 调用链深度 ${item.depth} 超过 ${config.maxCallDepth}（${item.chain.join(' → ')}）`,
+    })
   }
-
-  return { violations }
+  return diagnose(findings, config, current.files)
 }

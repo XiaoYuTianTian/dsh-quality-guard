@@ -11,6 +11,9 @@ import {
   languageFromPath,
 } from './languages.js'
 import { parseSource } from './parser.js'
+import { analyzeAssertions } from './assertions.js'
+import { analyzeErrors } from './error-handling.js'
+import { fileTokens, nestingDepth } from './size.js'
 import type { FileAnalysis, FunctionMetric, LanguageId } from './types.js'
 
 function hashText(text: string): string {
@@ -132,6 +135,26 @@ function collectCallees(node: Node, language: LanguageId): string[] {
   return names
 }
 
+function identity(node: Node, language: LanguageId, file: string): string {
+  const owners = []
+  for (let p = node.parent; p; p = p.parent) {
+    const name = p.childForFieldName('name') ?? (p.type === 'impl_item' ? p.childForFieldName('type') : null)
+    if (name) owners.push(name.text)
+  }
+  return JSON.stringify([file, owners, node.childForFieldName('receiver')?.text,
+    functionName(node), parameterList(node, language)?.text])
+}
+
+function collectExceptions(root: Node) {
+  const exceptions = new Map<number, string>()
+  walk(root, node => {
+    if (!isComment(node)) return
+    const match = /^(?:#|\/\/)\s*quality-guard-ignore\s+(QG\d{3}):\s*\S/.exec(node.text)
+    if (match) exceptions.set(node.endPosition.row + 2, match[1])
+  })
+  return exceptions
+}
+
 function collectFunctions(root: Node, language: LanguageId, file: string): FunctionMetric[] {
   const functions: FunctionMetric[] = []
   const types = new Set(FUNCTION_TYPES[language])
@@ -151,6 +174,8 @@ function collectFunctions(root: Node, language: LanguageId, file: string): Funct
       complexity: complexity(node, language),
       tokens: countTokens(node, language),
       params: countParams(node, language),
+      nesting: nestingDepth(node, language),
+      identity: identity(node, language, file),
       bodyHash: hashText(node.text),
       callees: collectCallees(node, language),
     })
@@ -165,27 +190,31 @@ export async function analyzeSource(
 ): Promise<FileAnalysis> {
   const language = languageFromPath(file)
   if (!language) {
-    return { file, language: 'python', functions: [], parseError: `unsupported file: ${file}` }
+    throw new Error(`unsupported file: ${file}`)
   }
   try {
     const tree = await parseSource(language, source)
-    if (tree.rootNode.hasError) {
-      return {
-        file,
-        language,
-        functions: collectFunctions(tree.rootNode, language, file),
-        parseError: `parse error in ${file}`,
+    try {
+      const root = tree.rootNode
+      if (root.hasError) {
+        return { file, language, tokens: 0, functions: [], parseError: '源文件存在语法错误' }
       }
-    }
-    return {
-      file,
-      language,
-      functions: collectFunctions(tree.rootNode, language, file),
+      return {
+        file, language,
+        tokens: fileTokens(root),
+        functions: collectFunctions(root, language, file),
+        assertions: analyzeAssertions(root, language, file),
+        errors: analyzeErrors(root, language, file),
+        exceptions: source.includes('quality-guard-ignore') ? collectExceptions(root) : undefined,
+      }
+    } finally {
+      tree.delete()
     }
   } catch (error) {
     return {
       file,
       language,
+      tokens: 0,
       functions: [],
       parseError: error instanceof Error ? error.message : String(error),
     }

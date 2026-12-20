@@ -1,74 +1,61 @@
-# dsh-quality-guard
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/wordmark-light.svg">
+    <img alt="dsh-quality-guard" src="docs/assets/brand/wordmark-light.svg" width="464" height="64">
+  </picture>
+</p>
 
-DeepSeek Harness（`dsh`）质量护栏插件。安装后随 `dsh` 自动加载，在每次编码后检查本轮改动；发现问题会把诊断交回模型，并在问题解决前阻止回合结束。
+<p align="center">DeepSeek Harness 的编码质量护栏。写入之后立刻复查，违规未修好就不让这一轮结束。</p>
 
-支持 Java、Go、Python、TypeScript/TSX、C、C++、Rust。
+<p align="center">
+  <a href="https://github.com/XiaoYuTianTian/dsh-quality-guard/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/XiaoYuTianTian/dsh-quality-guard/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-087C75"></a>
+  <a href="README.en.md">English</a>
+</p>
 
-## 效果
+支持 Java、Go、Python、TypeScript/TSX、C、C++、Rust。插件只报告问题，不改写或回滚代码。
 
-默认拦截：
+## 实际拦截
 
-| 维度 | 阈值 | 放行条件 |
-| --- | --- | --- |
-| 圈复杂度 | 8 | 小于等于 8 |
-| 函数词法 token | 850 | 小于等于 850，不计注释和空白 |
-| 函数参数 | 5 | 小于等于 5 |
-| 调用链深度 | 5 | `A→B` 算 1 层，小于等于 5 |
+下面两张图来自本机真实 `dsh` 控制台。模型是本地模拟服务，用来稳定复现写入和修复，不是付费模型的自行修复证明。
 
-只检查本轮新增或修改的函数，以及本轮导致超限的调用链。历史问题不会拦住当前回合。
+![写入 6 参数函数后被拦截](docs/assets/intercept.png)
 
-本地验收使用真实 `dsh` 和本地模拟模型，不消耗 API 额度。
+![修复为 5 参数后复检通过](docs/assets/verified.png)
 
-![违规写入](docs/assets/demo-violation.png)
-
-![修复后放行](docs/assets/demo-fixed.png)
-
-![修复流程](docs/assets/demo.gif)
-
-![Web 界面已启用插件](docs/assets/web-plugins.png)
+![拦截后修复的控制台过程](docs/assets/terminal.gif)
 
 ## 安装
 
-需要：
-
-- Node.js `^24.22.3` 或 `>=26.13.1`
-- 已安装的 `dsh` 与 `pnpm`
-
-Web 界面：
+需要 Node.js `^24.22.3` 或 `>=26.13.1`，以及已安装的 `dsh` 和 `pnpm`。
 
 ```sh
 dsh plugin --profile web add github:XiaoYuTianTian/dsh-quality-guard
-```
-
-命令行：
-
-```sh
 dsh plugin --profile headless add github:XiaoYuTianTian/dsh-quality-guard
 ```
 
-锁定某次提交：
+安装后重启对应配置。插件会自动加载。仓库发布的是已构建的 JavaScript。
 
-```sh
-dsh plugin --profile web add github:XiaoYuTianTian/dsh-quality-guard#<commit>
-```
+## 第一次体验
 
-安装后重启对应的 `dsh` 配置。插件会自动加载，业务项目里不用再写配置。
+在空目录里让 `dsh` 写一个函数。若本轮改动超过阈值，终端会出现 `[quality-guard]` 诊断，例如 `QG103` 和实际参数个数。修好并通过复检后，状态变为 `passed`。
 
-本仓库发布的是已构建的 JavaScript，从 Git 安装时不需要授权编译脚本。
+## 规则
 
-## 工作方式
+| 编号 | 检查 | 默认 |
+| --- | --- | --- |
+| QG101–QG104 | 圈复杂度 8、函数 token 850、参数 5、调用链 5 | 拦截 |
+| QG105–QG107 | 文件 token 5000、模块 token 30000、嵌套 4 | 拦截 |
+| QG201 | 恒通过的断言 | 拦截 |
+| QG301 | 空的异常处理 | 拦截 |
+| QG202、QG203、QG302、QG303 | 断言弱化、跳过测试、异常降级 | 告警 |
 
-1. 回合开始时记录工作区基线。
-2. 写入、编辑、补丁或 Shell 改动文件后，插件复查本轮变更。
-3. 若有违规，通过 `tools/post-execute` 把文件、行号、函数、实测值和阈值交回模型。
-4. 模型准备结束时，插件再次检查；未通过则要求继续修复。
-5. 默认最多追加 3 次修复请求。达到上限、解析失败或检查超时会明确报告未通过或未完成。
-
-插件只报告问题，不直接改写或回滚你的代码。
+完整口径见 [规则手册](docs/rules.md)。只检查本轮新增或加重的问题，历史问题不会拦住当前回合。
 
 ## 配置
 
-可在 profile 的 `cordis.patch.yml` 中覆盖默认值：
+在 profile 的 `cordis.patch.yml` 中覆盖：
 
 ```yaml
 - id: quality-guard
@@ -77,47 +64,31 @@ dsh plugin --profile web add github:XiaoYuTianTian/dsh-quality-guard#<commit>
     maxTokens: 850
     maxParams: 5
     maxCallDepth: 5
+    maxFileTokens: 5000
+    maxModuleTokens: 30000
+    maxNesting: 4
     maxRepairAttempts: 3
     timeoutMs: 15000
-    exclude:
-      - node_modules
-      - dist
-      - lib
-      - build
-      - target
-      - vendor
-      - .git
-      - .dsh
+    rules:
+      QG302: warn
 ```
 
-后应用的配置会整段替换 `config`，覆盖时请写全需要保留的键。
+后写的配置会整段替换 `config`。单条规则可设为 `error`、`warn` 或 `off`。
 
-## 统计规则
-
-- 圈复杂度从 1 起算，计入分支、循环、`case`/`match` 臂、`catch`、`&&`、`||` 和三元表达式。
-- 函数 token 按 Tree-sitter 词法单元计数，忽略注释和空白。
-- 参数按函数签名中的形参计数。Go 的接收者不计入参数。
-- 调用链只连接项目内能唯一确认的目标。同名歧义、动态分派和反射调用不会猜测，因此可能漏检。
-- 递归环不会重复加深。
-
-## 升级与卸载
+## 验证
 
 ```sh
-dsh plugin --profile web add github:XiaoYuTianTian/dsh-quality-guard
+npm ci
+npm run check
+```
+
+离线联调、截图复现和真实模型对照见 [docs/verification.md](docs/verification.md)。真实模型对照需要可用额度和显式的 `--live`。截至 2026-12-20，这项对照尚未跑通。
+
+## 卸载
+
+```sh
 dsh plugin --profile web remove dsh-quality-guard
 ```
-
-命令行用户把 `web` 换成 `headless`。
-
-## 开发
-
-```sh
-npm install
-npm test
-npm run build
-```
-
-离线联调会启动真实 `dsh`，并把模型请求发到本机模拟服务。
 
 ## 许可证
 

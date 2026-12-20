@@ -3,6 +3,11 @@ export interface GuardConfig {
     maxTokens: number;
     maxParams: number;
     maxCallDepth: number;
+    maxFileTokens: number;
+    maxModuleTokens: number;
+    maxNesting: number;
+    moduleRoots: string[];
+    rules: Record<string, 'error' | 'warn' | 'off'>;
     maxRepairAttempts: number;
     timeoutMs: number;
     exclude: string[];

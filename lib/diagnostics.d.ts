@@ -1,0 +1,23 @@
+import type { CheckResult, FileAnalysis, Finding, Violation } from './analysis/types.js';
+import type { GuardConfig } from './config.js';
+export declare const RULES: {
+    readonly complexity: readonly ['QG101', 'error', '拆分判断或使用提前返回。'];
+    readonly tokens: readonly ['QG102', 'error', '提取职责独立的函数。'];
+    readonly params: readonly ['QG103', 'error', '合并相关参数或拆分职责，保持调用方行为。'];
+    readonly callDepth: readonly ['QG104', 'error', '减少无意义的调用中转。'];
+    readonly fileTokens: readonly ['QG105', 'error', '按职责拆分文件。'];
+    readonly moduleTokens: readonly ['QG106', 'error', '移除重复实现或重新划分模块职责。'];
+    readonly nesting: readonly ['QG107', 'error', '用守卫条件减少嵌套。'];
+    readonly invalidAssertion: readonly ['QG201', 'error', '验证实际返回值或可观察的副作用。'];
+    readonly weakAssertion: readonly ['QG202', 'warn', '确认测试仍能识别错误结果。'];
+    readonly skipTest: readonly ['QG203', 'warn', '确认没有意外缩小测试范围。'];
+    readonly swallowedError: readonly ['QG301', 'error', '处理或传播错误；有意忽略时注明原因。'];
+    readonly fallback: readonly ['QG302', 'warn', '确认降级符合约定并保留失败信号。'];
+    readonly weakenedError: readonly ['QG303', 'warn', '确认调用方能区分失败与成功。'];
+    readonly parse: readonly ['QG901', 'error', '检查语法和解析器支持范围。'];
+    readonly timeout: readonly ['QG902', 'error', '缩小扫描范围或提高 timeoutMs。'];
+    readonly skipped: readonly ['QG903', 'error', '检查读取权限、文件大小和排除配置。'];
+    readonly internal: readonly ['QG904', 'error', '检查插件和解析器安装。'];
+};
+export declare function diagnose(findings: Finding[], config: GuardConfig, files?: FileAnalysis[]): CheckResult;
+export declare function formatViolations(violations: Violation[]): string;

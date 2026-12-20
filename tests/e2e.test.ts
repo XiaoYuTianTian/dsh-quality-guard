@@ -1,93 +1,135 @@
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { startScriptedMock } from '../scripts/mock-llm.mjs'
+import { runDsh } from '../scripts/run-dsh.mjs'
 
 const BAD = 'def run(a, b, c, d, e, f):\n    return a\n'
 const GOOD = 'def run(a, b, c, d, e):\n    return a\n'
+const WARNING = 'def run(value):\n    try:\n        return int(value)\n    except Exception:\n        return None\n'
+const INVALID = 'def run(:\n'
+const PREFIX = '[quality-guard] '
+const PARAMS = { id: 'QG103', severity: 'error', file: 'demo.py', actual: 6, limit: 5 }
 
-function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<{ code: number | null; stdout: string; stderr: string }> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env, shell: true })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.on('data', chunk => { stdout += chunk })
-    child.stderr.on('data', chunk => { stderr += chunk })
-    child.on('error', reject)
-    child.on('close', code => resolve({ code, stdout, stderr }))
-  })
+interface RequestBody {
+  messages: { role: string; content: unknown }[]
 }
 
-async function prepareHome(workspace: string) {
-  const dshHome = await mkdtemp(path.join(tmpdir(), 'qg-home-'))
-  const env = {
-    ...process.env,
-    DSH_HOME: dshHome,
-    DEEPSEEK_API_KEY: 'mock-key',
-  }
-  const install = await run('dsh', ['plugin', '--profile', 'headless', 'add', process.cwd()], workspace, env)
-  expect(install.code, install.stderr + install.stdout).toBe(0)
-  return { dshHome, env }
+function write(content: string) {
+  return { type: 'tool', name: 'write', arguments: { file_path: 'demo.py', content } }
 }
 
-describe('dsh quality-guard e2e', () => {
-  it('intercepts an early finish, repairs the function, then allows completion', async () => {
-    const workspace = await mkdtemp(path.join(tmpdir(), 'qg-e2e-'))
-    const { env } = await prepareHome(workspace)
-    let wroteBad = false
-    let repaired = false
-    const mock = await startScriptedMock({
-      next(body) {
-        const text = JSON.stringify(body)
-        if (!wroteBad) {
-          wroteBad = true
-          return { type: 'tool', name: 'write', arguments: { file_path: 'demo.py', content: BAD } }
-        }
-        if (!repaired && text.includes('质量护栏')) {
-          repaired = true
-          return { type: 'tool', name: 'write', arguments: { file_path: 'demo.py', content: GOOD } }
-        }
-        return { type: 'text', text: 'done' }
-      },
-    })
-    env.DEEPSEEK_BASE_URL = mock.baseURL
+// Only the newest message proves a steer was added; prior notices stay in the history.
+function latest(body: RequestBody) {
+  return JSON.stringify(body.messages.at(-1)?.content)
+}
 
-    const result = await run('dsh', ['--profile', 'headless', '--json', '--approval-policy', 'never', 'create demo.py'], workspace, env)
-    const written = await readFile(path.join(workspace, 'demo.py'), 'utf8')
-    const diagnostics = mock.requests.some(request => JSON.stringify(request).includes('质量护栏'))
-    await mock.close()
+function codingRequests(requests: RequestBody[]) {
+  return requests.filter(request => !latest(request).includes('Generate the session title'))
+}
 
-    expect(result.code, result.stderr + result.stdout).toBe(0)
-    expect(diagnostics).toBe(true)
-    expect(repaired).toBe(true)
-    expect(written).toBe(GOOD)
-    expect(result.stdout).toContain('"kind":"completed"')
-  }, 120000)
-
-  it('stops after the configured repair limit when the violation remains', async () => {
-    const workspace = await mkdtemp(path.join(tmpdir(), 'qg-limit-'))
-    const { env } = await prepareHome(workspace)
+async function scenario(content: string, repair = false) {
+  const root = await mkdtemp(path.join(tmpdir(), 'qg-e2e-'))
+  const workspace = path.join(root, 'workspace')
+  const controller = new AbortController()
+  try {
+    await mkdir(workspace)
     let wrote = false
+    let repaired = false
+    let calls = 0
     const mock = await startScriptedMock({
-      next() {
+      next(body: RequestBody) {
+        const text = JSON.stringify(body)
+        if (text.includes('Generate the session title')) return { type: 'text', text: 'demo' }
+        calls += 1
+        if (calls > 8) controller.abort(new Error('Unexpected extra model turn'))
         if (!wrote) {
           wrote = true
-          return { type: 'tool', name: 'write', arguments: { file_path: 'demo.py', content: BAD } }
+          return write(content)
+        }
+        // Finish once, then accept the first forced repair.
+        if (repair && !repaired && text.includes('要求继续修复')) {
+          repaired = true
+          return write(GOOD)
         }
         return { type: 'text', text: 'done' }
       },
     })
-    env.DEEPSEEK_BASE_URL = mock.baseURL
+    try {
+      const env = {
+        ...process.env,
+        DSH_HOME: path.join(root, 'home'),
+        DSH_TELEMETRY_DISABLED: '1',
+        DEEPSEEK_API_KEY: 'mock-key',
+        DEEPSEEK_BASE_URL: mock.baseURL,
+        npm_config_offline: 'true',
+        pnpm_config_offline: 'true',
+      }
+      await runDsh(['plugin', '--profile', 'headless', 'add', `link:${process.cwd()}`], workspace, env)
+      const { stderr } = await runDsh(
+        ['--profile', 'headless', '--json', '--approval-policy', 'never', 'create demo.py'],
+        workspace, env, controller.signal,
+      )
+      const diagnostics = stderr.split(/\r?\n/)
+        .filter((line: string) => line.startsWith(PREFIX))
+        .map((line: string) => JSON.parse(line.slice(PREFIX.length)))
+      const requests = codingRequests(mock.requests)
+      const written = await readFile(path.join(workspace, 'demo.py'), 'utf8')
+      return { written, requests, diagnostics }
+    } finally {
+      await mock.close()
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 5 })
+  }
+}
 
-    const result = await run('dsh', ['--profile', 'headless', '--json', '--approval-policy', 'never', 'create demo.py'], workspace, env)
-    await mock.close()
+describe('dsh quality-guard e2e', { timeout: 120_000 }, () => {
+  it('injects QG103 after writing six parameters and passes after a forced repair to five', async () => {
+    const { written, requests, diagnostics } = await scenario(BAD, true)
+    expect(requests.some(request => latest(request).includes('QG103'))).toBe(true)
+    expect(latest(requests.find(request => latest(request).includes('要求继续修复'))!)).toContain('QG103')
+    expect(written).toBe(GOOD)
+    expect(diagnostics).toMatchObject([
+      { status: 'blocked', repairs: 0, violations: [PARAMS] },
+      { status: 'repair', repairs: 1, violations: [PARAMS] },
+      { status: 'passed', repairs: 1, violations: [] },
+      { status: 'passed', repairs: 1, violations: [] },
+    ])
+  })
 
-    expect(result.code, result.stderr + result.stdout).toBe(0)
-    expect(mock.requests.length).toBeGreaterThan(2)
-    expect(mock.requests.length).toBeLessThan(10)
-    expect(mock.requests.some(request => JSON.stringify(request).includes('质量护栏'))).toBe(true)
-    expect(await readFile(path.join(workspace, 'demo.py'), 'utf8')).toBe(BAD)
-  }, 120000)
+  it('appends exactly three steers on refusal and leaves the offending file intact', async () => {
+    const { written, requests, diagnostics } = await scenario(BAD)
+    expect(written).toBe(BAD)
+    const steers = requests.filter(request => latest(request).includes('要求继续修复'))
+    expect(steers).toHaveLength(3)
+    for (const request of steers) {
+      expect(request.messages.at(-1)?.role).toBe('user')
+      expect(latest(request)).toContain('QG103')
+    }
+    expect(diagnostics).toMatchObject([
+      { status: 'blocked', repairs: 0, violations: [PARAMS] },
+      ...[1, 2, 3].map(repairs => ({ status: 'repair', repairs, violations: [PARAMS] })),
+      { status: 'failed', repairs: 3, violations: [PARAMS] },
+    ])
+  })
+
+  it('reports QG302 as a warning without extending the turn', async () => {
+    const { written, requests, diagnostics } = await scenario(WARNING)
+    expect(written).toBe(WARNING)
+    expect(requests.some(request => latest(request).includes('QG302'))).toBe(true)
+    expect(requests.some(request => latest(request).includes('要求继续修复'))).toBe(false)
+    const warning = { status: 'warning', repairs: 0, violations: [{ id: 'QG302', severity: 'warn' }] }
+    expect(diagnostics).toMatchObject([warning, warning])
+  })
+
+  it('reports QG901 as incomplete and terminates on invalid Python', async () => {
+    const { written, requests, diagnostics } = await scenario(INVALID)
+    expect(written).toBe(INVALID)
+    expect(requests.some(request => latest(request).includes('QG901'))).toBe(true)
+    expect(requests.some(request => latest(request).includes('要求继续修复'))).toBe(false)
+    const incomplete = { status: 'incomplete', repairs: 0, violations: [{ id: 'QG901', severity: 'error' }] }
+    expect(diagnostics).toMatchObject([incomplete, incomplete])
+  })
 })

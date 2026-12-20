@@ -65,7 +65,7 @@ export function startScriptedMock(options) {
       'cache-control': 'no-cache',
       connection: 'keep-alive',
     })
-    const action = options.next(body, requests.length)
+    const action = await options.next(body, requests.length)
     if (action.type === 'tool') finishTool(res, action.name, action.arguments, action.id ?? `mock-call-${requests.length}`)
     else finishText(res, action.text ?? 'done')
   })

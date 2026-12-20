@@ -16,10 +16,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - run: npm install
-      - run: npm run typecheck
-      - run: npx vitest run tests/metrics.test.ts tests/call-graph.test.ts tests/guard.test.ts
+      - run: npm ci
       - run: npm run build
+      - run: npm run typecheck
+      - run: npm test -- --exclude tests/e2e.test.ts
       - name: Confirm committed build output
         shell: bash
         run: git diff --exit-code -- lib
+      - name: Run offline headless dsh tests
+        if: matrix.os == 'ubuntu-latest' && matrix.node == '26.15.1'
+        run: |
+          npm install --global @deepseek-ai/dsh@0.3.0-rc.4 pnpm@12.30.1
+          npm test -- tests/e2e.test.ts
